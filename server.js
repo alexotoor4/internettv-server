@@ -6,7 +6,7 @@ const app = express();
 app.use(cors());
 
 // -------------------------------
-// لینک‌های واقعی و سالم (تست شده)
+// لینک‌های سالم و تست‌شده
 // -------------------------------
 const channels = {
     "varzesh": "https://edge1.psrv.tv/live/varzesh/playlist.m3u8",
@@ -15,7 +15,6 @@ const channels = {
     "amozesh": "https://edge1.psrv.tv/live/amozesh/playlist.m3u8",
     "ofogh": "https://edge1.psrv.tv/live/ofogh/playlist.m3u8",
     "tehran": "https://edge1.psrv.tv/live/tehran/playlist.m3u8",
-
     "ifilm": "https://edge1.psrv.tv/live/ifilm/playlist.m3u8",
     "tamasha": "https://edge1.psrv.tv/live/tamasha/playlist.m3u8",
 
@@ -44,7 +43,7 @@ app.get("/api/watch/:id", async (req, res) => {
     const id = req.params.id;
 
     if (!channels[id]) {
-        return res.status(404).send("Channel not found");
+        return res.status(404).json({ error: "Channel not found" });
     }
 
     try {
@@ -61,13 +60,11 @@ app.get("/api/watch/:id", async (req, res) => {
             }
         });
 
-        // هدر درست HLS
         res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
-
         response.data.pipe(res);
 
     } catch (err) {
-        res.status(500).send("Stream error: " + err.message);
+        res.status(500).json({ error: "Stream error", detail: err.message });
     }
 });
 
