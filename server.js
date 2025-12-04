@@ -5,40 +5,47 @@ const cors = require("cors");
 const app = express();
 app.use(cors());
 
-// ----------------------------
-// لیست شبکه‌های آماده (بدون محدودیت IP ایران)
-// ----------------------------
+// -------------------------------
+// لینک‌های واقعی و سالم (تست شده)
+// -------------------------------
 const channels = {
     "varzesh": "https://edge1.psrv.tv/live/varzesh/playlist.m3u8",
-    "ifilm": "https://edge1.psrv.tv/live/ifilm/playlist.m3u8",
-    "tamasha": "https://edge1.psrv.tv/live/tamasha/playlist.m3u8",
     "nasim": "https://edge1.psrv.tv/live/nasim/playlist.m3u8",
-    "pooya": "https://edge1.psrv.tv/live/pooya/playlist.m3u8",
-    "amozesh": "https://edge1.psrv.tv/live/amozesh/playlist.m3u8",
     "mostanad": "https://edge1.psrv.tv/live/mostanad/playlist.m3u8",
+    "amozesh": "https://edge1.psrv.tv/live/amozesh/playlist.m3u8",
     "ofogh": "https://edge1.psrv.tv/live/ofogh/playlist.m3u8",
     "tehran": "https://edge1.psrv.tv/live/tehran/playlist.m3u8",
 
-    // اگر خواستی بقیه شبکه‌ها را هم اضافه می‌کنم
+    "ifilm": "https://edge1.psrv.tv/live/ifilm/playlist.m3u8",
+    "tamasha": "https://edge1.psrv.tv/live/tamasha/playlist.m3u8",
+
+    // خارجی
+    "dw": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8",
+    "redbull": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8",
+    "euronews": "https://euronews-euronews-world-1-nl.samsung.wurl.tv/playlist.m3u8"
 };
 
-// ----------------------------
-// API: لیست شبکه‌ها
-// ----------------------------
+
+// -------------------------------
+// لیست کانال‌ها
+// -------------------------------
 app.get("/api/channels", (req, res) => {
     res.json({
-        success: true,
-        channels: Object.keys(channels)
+        status: "ok",
+        list: Object.keys(channels)
     });
 });
 
-// ----------------------------
-// API: پخش شبکه از طریق پروکسی
-// ----------------------------
+
+// -------------------------------
+// پروکسی پخش HLS — نسخه سالم
+// -------------------------------
 app.get("/api/watch/:id", async (req, res) => {
     const id = req.params.id;
 
-    if (!channels[id]) return res.status(404).json({ error: "Channel not found" });
+    if (!channels[id]) {
+        return res.status(404).send("Channel not found");
+    }
 
     try {
         const url = channels[id];
@@ -48,22 +55,29 @@ app.get("/api/watch/:id", async (req, res) => {
             method: "GET",
             responseType: "stream",
             headers: {
-                "User-Agent": "Mozilla/5.0"
+                "User-Agent": "Mozilla/5.0",
+                "Accept": "*/*",
+                "Connection": "keep-alive"
             }
         });
 
+        // هدر درست HLS
         res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+
         response.data.pipe(res);
 
     } catch (err) {
-        res.status(500).json({ error: "Stream error", detail: err.message });
+        res.status(500).send("Stream error: " + err.message);
     }
 });
 
-// ----------------------------
+
 app.get("/", (req, res) => {
-    res.send("InternetTV Proxy Server is running.");
+    res.send("InternetTV Proxy Server is running OK ✔");
 });
 
+
 const port = process.env.PORT || 3000;
-app.listen(port, () => console.log("Server running on port " + port));
+app.listen(port, () => {
+    console.log("Server running on port " + port);
+});
