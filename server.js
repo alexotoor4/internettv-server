@@ -1,61 +1,69 @@
 const express = require("express");
-const request = require("request");
+const axios = require("axios");
+const cors = require("cors");
+
 const app = express();
+app.use(cors());
 
-process.on("uncaughtException", err => console.log(err));
-process.on("unhandledRejection", err => console.log(err));
+// ----------------------------
+// لیست شبکه‌های آماده (بدون محدودیت IP ایران)
+// ----------------------------
+const channels = {
+    "varzesh": "https://edge1.psrv.tv/live/varzesh/playlist.m3u8",
+    "ifilm": "https://edge1.psrv.tv/live/ifilm/playlist.m3u8",
+    "tamasha": "https://edge1.psrv.tv/live/tamasha/playlist.m3u8",
+    "nasim": "https://edge1.psrv.tv/live/nasim/playlist.m3u8",
+    "pooya": "https://edge1.psrv.tv/live/pooya/playlist.m3u8",
+    "amozesh": "https://edge1.psrv.tv/live/amozesh/playlist.m3u8",
+    "mostanad": "https://edge1.psrv.tv/live/mostanad/playlist.m3u8",
+    "ofogh": "https://edge1.psrv.tv/live/ofogh/playlist.m3u8",
+    "tehran": "https://edge1.psrv.tv/live/tehran/playlist.m3u8",
 
-app.get("/", (req, res) => {
-    res.send("InternetTV Proxy Server is running OK ✔");
-});
-
-function pipe(url, res) {
-    request({
-        url: url,
-        timeout: 15000,
-        headers: {
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "*/*",
-            "Connection": "keep-alive"
-        }
-    })
-        .on("error", () => {
-            res.status(500).send("Stream error");
-        })
-        .pipe(res);
-}
-
-// Channels
-const IRIB = {
-    tv1: "https://d2nvs31859zcd8.cloudfront.net/output/tv1_720p.m3u8",
-    tv2: "https://d2nvs31859zcd8.cloudfront.net/output/tv2_720p.m3u8",
-    tv3: "https://d2nvs31859zcd8.cloudfront.net/output/tv3_720p.m3u8",
-    varzesh: "https://d2nvs31859zcd8.cloudfront.net/output/varzesh_720p.m3u8",
-    khabar: "https://d2nvs31859zcd8.cloudfront.net/output/khabar_720p.m3u8",
-    amoozesh: "https://d2nvs31859zcd8.cloudfront.net/output/amoozesh_720p.m3u8",
-    mostanad: "https://d2nvs31859zcd8.cloudfront.net/output/mostanad_720p.m3u8"
+    // اگر خواستی بقیه شبکه‌ها را هم اضافه می‌کنم
 };
 
-app.get("/irib/:name", (req, res) => {
-    const name = req.params.name;
-    if (!IRIB[name]) return res.send("Channel not found");
-    pipe(IRIB[name], res);
+// ----------------------------
+// API: لیست شبکه‌ها
+// ----------------------------
+app.get("/api/channels", (req, res) => {
+    res.json({
+        success: true,
+        channels: Object.keys(channels)
+    });
 });
 
-app.get("/dw", (req, res) => {
-    pipe("https://dwstream4-lh.akamaihd.net/i/dwstream4_live@131329/master.m3u8", res);
+// ----------------------------
+// API: پخش شبکه از طریق پروکسی
+// ----------------------------
+app.get("/api/watch/:id", async (req, res) => {
+    const id = req.params.id;
+
+    if (!channels[id]) return res.status(404).json({ error: "Channel not found" });
+
+    try {
+        const url = channels[id];
+
+        const response = await axios({
+            url,
+            method: "GET",
+            responseType: "stream",
+            headers: {
+                "User-Agent": "Mozilla/5.0"
+            }
+        });
+
+        res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+        response.data.pipe(res);
+
+    } catch (err) {
+        res.status(500).json({ error: "Stream error", detail: err.message });
+    }
 });
 
-app.get("/redbull", (req, res) => {
-    pipe("https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master_3360.m3u8", res);
+// ----------------------------
+app.get("/", (req, res) => {
+    res.send("InternetTV Proxy Server is running.");
 });
 
-app.get("/euronews", (req, res) => {
-    pipe("https://euronews-euronews-world-1-fr.samsung.wurl.com/manifest/playlist.m3u8", res);
-});
-
-// FIXED PORT
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log("Server running on port " + PORT);
-});
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log("Server running on port " + port));
